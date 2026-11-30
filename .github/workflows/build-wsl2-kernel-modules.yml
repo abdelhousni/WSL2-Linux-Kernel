@@ -8,7 +8,7 @@ on:
         default: 'linux-msft-wsl-6.18.58.1'
         required: true
   push:
-    branches: [modules-vhdx]
+    branches: [claude/eloquent-brahmagupta-62de21, linux-msft-wsl-6.18.y]
     paths: ['.github/workflows/build-wsl2-kernel-modules.yml']
 
 permissions:
