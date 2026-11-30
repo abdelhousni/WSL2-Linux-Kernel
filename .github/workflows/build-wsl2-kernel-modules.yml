@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'microsoft/WSL2-Linux-Kernel ref (tag or branch)'
-        default: 'linux-msft-wsl-6.18.58.1'
-        required: true
+        description: 'microsoft/WSL2-Linux-Kernel tag or branch; empty builds this repository at the selected branch'
+        default: ''
+        required: false
   push:
     branches: [claude/eloquent-brahmagupta-62de21, linux-msft-wsl-6.18.y]
     paths: ['.github/workflows/build-wsl2-kernel-modules.yml']
@@ -30,12 +30,12 @@ jobs:
             dwarves pahole git \
             qemu-utils e2fsprogs
 
-      # ── 2. Microsoft WSL2 kernel source, pinned to a tag ────────────────
+      # ── 2. Kernel source: this branch, or a Microsoft ref if one is given ─
       - name: Checkout WSL2 kernel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: microsoft/WSL2-Linux-Kernel
-          ref: ${{ inputs.ref || 'linux-msft-wsl-6.18.58.1' }}
+          repository: ${{ inputs.ref && 'microsoft/WSL2-Linux-Kernel' || github.repository }}
+          ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -79,7 +79,11 @@ jobs:
           echo "Config OK: $(grep -c '=m$' .config) modules"
 
       # ── 4. Kernel + modules ─────────────────────────────────────────────
+      # LOCALVERSION set (even empty) stops setlocalversion adding a "+"
+      # for a tree that isn't at an annotated tag.
       - name: Build kernel and modules
+        env:
+          LOCALVERSION: ''
         run: |
           make -j$(nproc) \
             KCONFIG_CONFIG=.config \
@@ -91,6 +95,8 @@ jobs:
       # perf dir left empty: WSL dropped its bundled perf integration
       # (microsoft/WSL#41904), but the script still takes the argument.
       - name: Package modules.vhdx
+        env:
+          LOCALVERSION: ''
         run: |
           # INSTALL_MOD_STRIP=1: strip debug info (strip --strip-debug) from each .ko
           make INSTALL_MOD_PATH="$PWD/out/modules" INSTALL_MOD_STRIP=1 modules_install
